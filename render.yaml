@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: dacms-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt psycopg2-binary
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: JWT_EXPIRE_MINUTES
+        value: "60"
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
