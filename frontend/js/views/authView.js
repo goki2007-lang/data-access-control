@@ -10,160 +10,118 @@ export function renderAuthView(container, mode = "login", onAuthenticated) {
   function render() {
     container.innerHTML = `
       <div class="auth-page">
-        <aside class="auth-brand-panel">
-          <div class="brand-mark">
-            <div class="brand-icon">DA</div>
-            <div>
-              <div class="brand-title">DACMS</div>
-              <div class="brand-subtitle">Data Access Control Management</div>
+        <div class="auth-card">
+          <div class="auth-tabs">
+            <button
+              type="button"
+              class="auth-tab ${activeMode === "login" ? "active" : ""}"
+              data-mode="login"
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              class="auth-tab ${activeMode === "register" ? "active" : ""}"
+              data-mode="register"
+            >
+              Register
+            </button>
+          </div>
+
+          ${
+            activeMode === "login"
+              ? `
+            <h2>Sign In</h2>
+            <p class="subtitle">Enter your credentials to continue.</p>
+          `
+              : `
+            <h2>Register</h2>
+            <p class="subtitle">Create a User or Admin account.</p>
+          `
+          }
+
+          ${errorMessage ? `<div class="alert alert-error">${escapeHtml(errorMessage)}</div>` : ""}
+
+          <form id="auth-form">
+            ${
+              activeMode === "register"
+                ? `
+              <div class="form-group">
+                <label for="full_name">Full Name</label>
+                <input
+                  id="full_name"
+                  name="full_name"
+                  type="text"
+                  class="form-control"
+                  placeholder="e.g., Priya Sharma"
+                  required
+                  minlength="2"
+                />
+              </div>
+            `
+                : ""
+            }
+
+            <div class="form-group">
+              <label for="email">Email Address</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                class="form-control"
+                placeholder="name@company.com"
+                required
+                autocomplete="email"
+              />
             </div>
-          </div>
 
-          <div class="auth-hero">
-            <h1>Strict Dataset Access Control, Enforced End-to-End.</h1>
-            <p>
-              Manage organizational datasets, assign granular read-only permissions to users,
-              and enforce strict backend authorization on every API request.
-            </p>
-            <ul class="feature-list">
-              <li>
-                <span class="feature-dot">1</span>
-                <span><strong>JWT Authentication</strong> protecting every backend endpoint and view.</span>
-              </li>
-              <li>
-                <span class="feature-dot">2</span>
-                <span><strong>Role-Based Access Control</strong> separating ADMIN governance from USER read-only views.</span>
-              </li>
-              <li>
-                <span class="feature-dot">3</span>
-                <span><strong>Zero Unauthorized Leakage</strong> — unassigned datasets are strictly rejected with HTTP 403.</span>
-              </li>
-              <li>
-                <span class="feature-dot">4</span>
-                <span><strong>Database Persistence</strong> storing all users, datasets, and access mappings reliably.</span>
-              </li>
-            </ul>
-          </div>
-
-          <div class="auth-footer-note">
-            FSD-25 · Full Stack Data Access Control Management System
-          </div>
-        </aside>
-
-        <main class="auth-form-panel">
-          <div class="auth-card">
-            <div class="auth-tabs">
-              <button
-                type="button"
-                class="auth-tab ${activeMode === "login" ? "active" : ""}"
-                data-mode="login"
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                class="auth-tab ${activeMode === "register" ? "active" : ""}"
-                data-mode="register"
-              >
-                Register
-              </button>
+            <div class="form-group">
+              <label for="password">Password</label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                class="form-control"
+                placeholder="${activeMode === "register" ? "Minimum 6 characters" : "Enter your password"}"
+                required
+                minlength="${activeMode === "register" ? 6 : 1}"
+                autocomplete="${activeMode === "register" ? "new-password" : "current-password"}"
+              />
             </div>
 
             ${
-              activeMode === "login"
+              activeMode === "register"
                 ? `
-              <h2>Welcome back</h2>
-              <p class="subtitle">Sign in with your account credentials to continue.</p>
+              <div class="form-group">
+                <label>Account Role</label>
+                <div class="role-selector">
+                  <label class="role-option ${selectedRole === "USER" ? "selected" : ""}">
+                    <input type="radio" name="role" value="USER" ${selectedRole === "USER" ? "checked" : ""} />
+                    <span class="role-option-title">USER</span>
+                    <span class="role-option-desc">View assigned datasets (read-only)</span>
+                  </label>
+                  <label class="role-option ${selectedRole === "ADMIN" ? "selected" : ""}">
+                    <input type="radio" name="role" value="ADMIN" ${selectedRole === "ADMIN" ? "checked" : ""} />
+                    <span class="role-option-title">ADMIN</span>
+                    <span class="role-option-desc">Manage datasets &amp; access rules</span>
+                  </label>
+                </div>
+              </div>
             `
-                : `
-              <h2>Create an account</h2>
-              <p class="subtitle">Register as a User or Administrator to access the system.</p>
-            `
+                : ""
             }
 
-            ${errorMessage ? `<div class="alert alert-error">${escapeHtml(errorMessage)}</div>` : ""}
-
-            <form id="auth-form">
+            <button type="submit" class="btn btn-primary btn-block" ${submitting ? "disabled" : ""}>
               ${
-                activeMode === "register"
-                  ? `
-                <div class="form-group">
-                  <label for="full_name">Full Name</label>
-                  <input
-                    id="full_name"
-                    name="full_name"
-                    type="text"
-                    class="form-control"
-                    placeholder="e.g., Priya Sharma"
-                    required
-                    minlength="2"
-                  />
-                </div>
-              `
-                  : ""
+                submitting
+                  ? "Please wait..."
+                  : activeMode === "login"
+                  ? "Sign In"
+                  : "Create Account"
               }
-
-              <div class="form-group">
-                <label for="email">Email Address</label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  class="form-control"
-                  placeholder="name@company.com"
-                  required
-                  autocomplete="email"
-                />
-              </div>
-
-              <div class="form-group">
-                <label for="password">Password</label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  class="form-control"
-                  placeholder="${activeMode === "register" ? "Minimum 6 characters" : "Enter your password"}"
-                  required
-                  minlength="${activeMode === "register" ? 6 : 1}"
-                  autocomplete="${activeMode === "register" ? "new-password" : "current-password"}"
-                />
-              </div>
-
-              ${
-                activeMode === "register"
-                  ? `
-                <div class="form-group">
-                  <label>Account Role</label>
-                  <div class="role-selector">
-                    <label class="role-option ${selectedRole === "USER" ? "selected" : ""}">
-                      <input type="radio" name="role" value="USER" ${selectedRole === "USER" ? "checked" : ""} />
-                      <span class="role-option-title">USER</span>
-                      <span class="role-option-desc">View assigned datasets (read-only)</span>
-                    </label>
-                    <label class="role-option ${selectedRole === "ADMIN" ? "selected" : ""}">
-                      <input type="radio" name="role" value="ADMIN" ${selectedRole === "ADMIN" ? "checked" : ""} />
-                      <span class="role-option-title">ADMIN</span>
-                      <span class="role-option-desc">Manage datasets &amp; access rules</span>
-                    </label>
-                  </div>
-                </div>
-              `
-                  : ""
-              }
-
-              <button type="submit" class="btn btn-primary btn-block" ${submitting ? "disabled" : ""}>
-                ${
-                  submitting
-                    ? "Please wait..."
-                    : activeMode === "login"
-                    ? "Sign In"
-                    : "Create Account"
-                }
-              </button>
-            </form>
-          </div>
-        </main>
+            </button>
+          </form>
+        </div>
       </div>
     `;
 
