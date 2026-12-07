@@ -3,7 +3,7 @@ import os
 import socketserver
 from pathlib import Path
 
-PORT = int(os.getenv("FRONTEND_PORT", "5173"))
+PORT = int(os.getenv("FRONTEND_PORT", "5000"))
 DIRECTORY = Path(__file__).resolve().parent
 
 
@@ -18,6 +18,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("127.0.0.1", PORT), Handler) as httpd:
-        print(f"Frontend server running at http://127.0.0.1:{PORT}")
+    with socketserver.TCPServer(("0.0.0.0", PORT), Handler) as httpd:
+        print(f"Frontend server running at http://localhost:{PORT}")
         httpd.serve_forever()

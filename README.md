@@ -144,7 +144,7 @@ In a second terminal:
 cd frontend
 python server.py
 ```
-Open **http://127.0.0.1:5173** in your browser.
+Open **http://localhost:5000** in your browser.
 
 ### Step 3: Run Automated Backend RBAC Tests
 ```bash
