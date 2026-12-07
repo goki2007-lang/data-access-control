@@ -3,7 +3,7 @@ services:
     name: dacms-backend
     runtime: python
     rootDir: backend
-    buildCommand: pip install -r requirements.txt psycopg2-binary
+    buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: JWT_SECRET_KEY
@@ -12,7 +12,9 @@ services:
         value: HS256
       - key: JWT_EXPIRE_MINUTES
         value: "60"
-      - key: DATABASE_URL
+      - key: MONGODB_URI
         sync: false
+      - key: MONGODB_DB_NAME
+        value: dacms_db
       - key: CORS_ORIGINS
         sync: false

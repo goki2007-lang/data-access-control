@@ -1,34 +1,64 @@
-from sqlalchemy import create_engine, event
-from sqlalchemy.orm import declarative_base, sessionmaker
+from datetime import datetime, timezone
+from bson import ObjectId
+from bson.errors import InvalidId
+from pymongo import ASCENDING, MongoClient
+from pymongo.database import Database
 from app.config import settings
 
-
-def _normalize_db_url(url: str) -> str:
-    if url.startswith("postgres://"):
-        return url.replace("postgres://", "postgresql://", 1)
-    return url
+_client: MongoClient | None = None
 
 
-DATABASE_URL = _normalize_db_url(settings.DATABASE_URL)
-
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-
-engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
-
-if DATABASE_URL.startswith("sqlite"):
-    @event.listens_for(engine, "connect")
-    def _enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
-
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base = declarative_base()
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
-def get_db():
-    db = SessionLocal()
+def get_mongo_client() -> MongoClient:
+    global _client
+    if _client is None:
+        _client = MongoClient(
+            settings.MONGODB_URI,
+            serverSelectionTimeoutMS=5000,
+            tz_aware=True,
+            tzinfo=timezone.utc,
+        )
+    return _client
+
+
+def get_db() -> Database:
+    return get_mongo_client()[settings.MONGODB_DB_NAME]
+
+
+def ensure_indexes(db: Database) -> None:
+    db["users"].create_index([("email", ASCENDING)], unique=True, name="uq_users_email")
+    db["datasets"].create_index(
+        [("name_lower", ASCENDING)], unique=True, name="uq_datasets_name_lower"
+    )
+    db["access_mappings"].create_index(
+        [("user_id", ASCENDING), ("dataset_id", ASCENDING)],
+        unique=True,
+        name="uq_user_dataset_access",
+    )
+    db["access_mappings"].create_index([("user_id", ASCENDING)], name="idx_access_user")
+    db["access_mappings"].create_index(
+        [("dataset_id", ASCENDING)], name="idx_access_dataset"
+    )
+
+
+def init_db() -> None:
+    db = get_db()
+    db.command("ping")
+    ensure_indexes(db)
+
+
+def close_db() -> None:
+    global _client
+    if _client is not None:
+        _client.close()
+        _client = None
+
+
+def parse_object_id(value: str) -> ObjectId | None:
     try:
-        yield db
-    finally:
-        db.close()
+        return ObjectId(value)
+    except (InvalidId, TypeError):
+        return None

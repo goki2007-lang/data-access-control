@@ -1,10 +1,9 @@
 from typing import Optional
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func
-from sqlalchemy.orm import Session
+from pymongo import DESCENDING
+from pymongo.database import Database
 from app.database import get_db
 from app.dependencies import require_admin
-from app.models import AccessMapping, User
 from app.schemas import RoleType, UserWithStatsResponse
 
 router = APIRouter(prefix="/api/users", tags=["Users (Admin)"])
@@ -13,33 +12,26 @@ router = APIRouter(prefix="/api/users", tags=["Users (Admin)"])
 @router.get("", response_model=list[UserWithStatsResponse])
 def list_users(
     role: Optional[RoleType] = Query(default=None),
-    _admin: User = Depends(require_admin),
-    db: Session = Depends(get_db),
+    _admin: dict = Depends(require_admin),
+    db: Database = Depends(get_db),
 ):
-    counts_subq = (
-        db.query(
-            AccessMapping.user_id,
-            func.count(AccessMapping.id).label("cnt"),
-        )
-        .group_by(AccessMapping.user_id)
-        .subquery()
-    )
+    query = {"role": role} if role else {}
+    users = list(db["users"].find(query).sort("created_at", DESCENDING))
 
-    query = db.query(User, func.coalesce(counts_subq.c.cnt, 0)).outerjoin(
-        counts_subq, User.id == counts_subq.c.user_id
-    )
-    if role:
-        query = query.filter(User.role == role)
+    counts_pipeline = [{"$group": {"_id": "$user_id", "count": {"$sum": 1}}}]
+    counts_map = {
+        row["_id"]: int(row["count"])
+        for row in db["access_mappings"].aggregate(counts_pipeline)
+    }
 
-    rows = query.order_by(User.created_at.desc()).all()
     return [
         UserWithStatsResponse(
-            id=user.id,
-            full_name=user.full_name,
-            email=user.email,
-            role=user.role,
-            created_at=user.created_at,
-            assigned_dataset_count=int(cnt),
+            id=str(user["_id"]),
+            full_name=user["full_name"],
+            email=user["email"],
+            role=user["role"],
+            created_at=user["created_at"],
+            assigned_dataset_count=counts_map.get(user["_id"], 0),
         )
-        for user, cnt in rows
+        for user in users
     ]

@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 RoleType = Literal["USER", "ADMIN"]
@@ -28,9 +28,7 @@ class LoginRequest(BaseModel):
 
 
 class UserResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
+    id: str
     full_name: str
     email: str
     role: RoleType
@@ -78,7 +76,7 @@ class DatasetUpdateRequest(BaseModel):
 
 
 class DatasetResponse(BaseModel):
-    id: int
+    id: str
     name: str
     description: str
     category: str
@@ -86,7 +84,7 @@ class DatasetResponse(BaseModel):
     source: str
     record_count: int
     schema_fields: str
-    created_by_id: Optional[int] = None
+    created_by_id: Optional[str] = None
     created_by_name: Optional[str] = None
     created_at: datetime
     updated_at: datetime
@@ -96,8 +94,8 @@ class DatasetResponse(BaseModel):
 
 
 class AssignedUserSummary(BaseModel):
-    mapping_id: int
-    user_id: int
+    mapping_id: str
+    user_id: str
     full_name: str
     email: str
     permission: str
@@ -109,21 +107,21 @@ class DatasetDetailResponse(DatasetResponse):
 
 
 class AccessAssignRequest(BaseModel):
-    user_id: int = Field(..., gt=0)
-    dataset_id: int = Field(..., gt=0)
+    user_id: str = Field(..., min_length=1)
+    dataset_id: str = Field(..., min_length=1)
 
 
 class AccessMappingResponse(BaseModel):
-    id: int
-    user_id: int
+    id: str
+    user_id: str
     user_name: str
     user_email: str
-    dataset_id: int
+    dataset_id: str
     dataset_name: str
     dataset_category: str
     dataset_classification: str
     permission: str
-    assigned_by_id: Optional[int] = None
+    assigned_by_id: Optional[str] = None
     assigned_by_name: Optional[str] = None
     assigned_at: datetime
 

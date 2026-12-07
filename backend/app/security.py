@@ -20,7 +20,7 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(user_id: int, email: str, role: str) -> str:
+def create_access_token(user_id: str, email: str, role: str) -> str:
     now = datetime.now(timezone.utc)
     expire = now + timedelta(minutes=settings.JWT_EXPIRE_MINUTES)
     payload = {

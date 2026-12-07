@@ -58,7 +58,7 @@ export function renderAdminDashboard(container, user, { onLogout }) {
   function openDatasetFormModal(existing = null) {
     const isEdit = Boolean(existing);
     openModal({
-      title: isEdit ? `Edit Dataset #${existing.id}` : "Create New Dataset",
+      title: isEdit ? `Edit Dataset (${existing.id.slice(-8)})` : "Create New Dataset",
       bodyHtml: `
         <div id="dataset-form-error"></div>
         <form id="dataset-form">
@@ -203,8 +203,9 @@ export function renderAdminDashboard(container, user, { onLogout }) {
       const ds = await api.getDataset(datasetId);
       const assignedList = ds.assigned_users || [];
       openModal({
-        title: `Dataset #${ds.id} — ${ds.name}`,
+        title: ds.name,
         bodyHtml: `
+          <div class="cell-sub mono" style="margin-bottom:10px;">ObjectId: ${escapeHtml(ds.id)}</div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
             ${classificationBadge(ds.classification)}
             <span class="badge badge-internal">${escapeHtml(ds.category)}</span>
@@ -287,7 +288,7 @@ export function renderAdminDashboard(container, user, { onLogout }) {
           root.querySelector("#close-inspect-btn")?.addEventListener("click", close);
           root.querySelectorAll(".inline-revoke-btn").forEach((btn) => {
             btn.addEventListener("click", async () => {
-              const mappingId = Number(btn.dataset.mappingId);
+              const mappingId = btn.dataset.mappingId;
               btn.disabled = true;
               try {
                 await api.revokeAccess(mappingId);
@@ -403,7 +404,7 @@ export function renderAdminDashboard(container, user, { onLogout }) {
                   .map(
                     (ds) => `
                   <tr>
-                    <td class="mono">#${ds.id}</td>
+                    <td class="mono" title="${escapeHtml(ds.id)}">${escapeHtml(ds.id.slice(-8))}</td>
                     <td>
                       <div class="cell-title">${escapeHtml(ds.name)}</div>
                       <div class="cell-sub">${escapeHtml(ds.source || "No source")}</div>
@@ -486,7 +487,7 @@ export function renderAdminDashboard(container, user, { onLogout }) {
                   ${datasets
                     .map(
                       (d) =>
-                        `<option value="${d.id}">#${d.id} · ${escapeHtml(d.name)} [${escapeHtml(d.classification)}]</option>`
+                        `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)} [${escapeHtml(d.classification)}] (${escapeHtml(d.id.slice(-6))})</option>`
                     )
                     .join("")}
                 </select>
@@ -551,7 +552,7 @@ export function renderAdminDashboard(container, user, { onLogout }) {
                     </td>
                     <td>
                       <div class="cell-title">${escapeHtml(m.dataset_name)}</div>
-                      <div class="cell-sub mono">Dataset #${m.dataset_id} · ${escapeHtml(m.dataset_category)}</div>
+                      <div class="cell-sub mono" title="${escapeHtml(m.dataset_id)}">ID: ${escapeHtml(m.dataset_id.slice(-8))} · ${escapeHtml(m.dataset_category)}</div>
                     </td>
                     <td>${classificationBadge(m.dataset_classification)}</td>
                     <td><span class="badge badge-readonly">${escapeHtml(m.permission)}</span></td>
@@ -602,7 +603,7 @@ export function renderAdminDashboard(container, user, { onLogout }) {
                 .map(
                   (u) => `
                 <tr>
-                  <td class="mono">#${u.id}</td>
+                  <td class="mono" title="${escapeHtml(u.id)}">${escapeHtml(u.id.slice(-8))}</td>
                   <td class="cell-title">${escapeHtml(u.full_name)}</td>
                   <td>${escapeHtml(u.email)}</td>
                   <td>
@@ -724,19 +725,19 @@ export function renderAdminDashboard(container, user, { onLogout }) {
     });
 
     container.querySelectorAll(".inspect-ds-btn").forEach((btn) => {
-      btn.addEventListener("click", () => openDatasetInspectModal(Number(btn.dataset.id)));
+      btn.addEventListener("click", () => openDatasetInspectModal(btn.dataset.id));
     });
 
     container.querySelectorAll(".edit-ds-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const ds = datasets.find((d) => d.id === Number(btn.dataset.id));
+        const ds = datasets.find((d) => d.id === btn.dataset.id);
         if (ds) openDatasetFormModal(ds);
       });
     });
 
     container.querySelectorAll(".delete-ds-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const ds = datasets.find((d) => d.id === Number(btn.dataset.id));
+        const ds = datasets.find((d) => d.id === btn.dataset.id);
         if (ds) confirmDeleteDataset(ds);
       });
     });
@@ -780,7 +781,7 @@ export function renderAdminDashboard(container, user, { onLogout }) {
 
     container.querySelectorAll(".revoke-mapping-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        const id = Number(btn.dataset.id);
+        const id = btn.dataset.id;
         btn.disabled = true;
         try {
           await api.revokeAccess(id);

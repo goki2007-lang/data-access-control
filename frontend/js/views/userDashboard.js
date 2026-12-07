@@ -56,8 +56,8 @@ export function renderUserDashboard(container, user, { onLogout, notice = "", re
 
           <div class="detail-grid">
             <div class="detail-item">
-              <div class="detail-label">Dataset ID</div>
-              <div class="detail-value mono">#${ds.id}</div>
+              <div class="detail-label">Dataset ID (MongoDB ObjectId)</div>
+              <div class="detail-value mono" style="font-size:0.8rem;">${escapeHtml(ds.id)}</div>
             </div>
             <div class="detail-item">
               <div class="detail-label">Data Source</div>
@@ -209,7 +209,7 @@ export function renderUserDashboard(container, user, { onLogout, notice = "", re
                     <article class="dataset-card">
                       <div class="dataset-card-top">
                         <div>
-                          <div class="cell-sub mono" style="margin-bottom:3px;">Dataset #${ds.id} · ${escapeHtml(ds.category)}</div>
+                          <div class="cell-sub mono" style="margin-bottom:3px;" title="${escapeHtml(ds.id)}">ID: ${escapeHtml(ds.id.slice(-8))} · ${escapeHtml(ds.category)}</div>
                           <h3>${escapeHtml(ds.name)}</h3>
                         </div>
                         ${classificationBadge(ds.classification)}
@@ -244,12 +244,11 @@ export function renderUserDashboard(container, user, { onLogout, notice = "", re
             </div>
             <form id="probe-form" class="probe-row">
               <input
-                type="number"
-                min="1"
+                type="text"
                 id="probe-dataset-id"
-                class="form-control"
-                style="max-width:180px;"
-                placeholder="Dataset ID (e.g. 2)"
+                class="form-control mono"
+                style="max-width:280px;"
+                placeholder="Dataset ObjectId (24-char hex)"
                 required
               />
               <button type="submit" class="btn btn-secondary btn-sm">Test Direct API Access</button>
@@ -288,12 +287,12 @@ export function renderUserDashboard(container, user, { onLogout, notice = "", re
     });
 
     container.querySelectorAll(".view-dataset-btn").forEach((btn) => {
-      btn.addEventListener("click", () => openDatasetDetail(Number(btn.dataset.id), false));
+      btn.addEventListener("click", () => openDatasetDetail(btn.dataset.id, false));
     });
 
     container.querySelector("#probe-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const idVal = Number(container.querySelector("#probe-dataset-id")?.value);
+      const idVal = String(container.querySelector("#probe-dataset-id")?.value || "").trim();
       if (!idVal) return;
       try {
         const ds = await api.getDataset(idVal);

@@ -109,7 +109,7 @@ export const api = {
   assignAccess: (userId, datasetId) =>
     apiRequest("/api/access/assign", {
       method: "POST",
-      body: { user_id: Number(userId), dataset_id: Number(datasetId) },
+      body: { user_id: String(userId), dataset_id: String(datasetId) },
     }),
   revokeAccess: (mappingId) =>
     apiRequest(`/api/access/${mappingId}`, { method: "DELETE" }),

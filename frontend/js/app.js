@@ -56,9 +56,9 @@ function route() {
   }
 
   let requestedDatasetId = null;
-  const datasetMatch = hash.match(/^#\/datasets\/(\d+)$/);
+  const datasetMatch = hash.match(/^#\/datasets\/([^/]+)$/);
   if (datasetMatch) {
-    requestedDatasetId = Number(datasetMatch[1]);
+    requestedDatasetId = decodeURIComponent(datasetMatch[1]);
   } else if (hash !== "#/user") {
     window.location.hash = "#/user";
   }

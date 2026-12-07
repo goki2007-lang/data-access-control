@@ -1,52 +1,39 @@
 import os
-import tempfile
+import uuid
 import pytest
+from bson import ObjectId
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
-from sqlalchemy.orm import sessionmaker
+from pymongo import MongoClient
 
-# Ensure JWT secret is configured before importing app modules
 os.environ.setdefault("JWT_SECRET_KEY", "test_secret_key_for_rbac_verification_12345")
+os.environ.setdefault("MONGODB_URI", "mongodb://127.0.0.1:27017")
 
-from app.database import Base, get_db  # noqa: E402
+from app.database import ensure_indexes, get_db  # noqa: E402
 from app.main import app  # noqa: E402
 
 
 @pytest.fixture()
 def client():
-    fd, db_path = tempfile.mkstemp(suffix=".db")
-    os.close(fd)
-    test_db_url = f"sqlite:///{db_path}"
-    test_engine = create_engine(test_db_url, connect_args={"check_same_thread": False})
-
-    @event.listens_for(test_engine, "connect")
-    def _set_sqlite_pragma(dbapi_connection, _connection_record):
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
-
-    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
-    Base.metadata.create_all(bind=test_engine)
+    mongo_uri = os.environ["MONGODB_URI"]
+    test_db_name = f"dacms_test_{uuid.uuid4().hex[:10]}"
+    mongo_client = MongoClient(mongo_uri, serverSelectionTimeoutMS=5000)
+    test_db = mongo_client[test_db_name]
+    ensure_indexes(test_db)
 
     def override_get_db():
-        db = TestingSessionLocal()
-        try:
-            yield db
-        finally:
-            db.close()
+        return test_db
 
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as test_client:
         yield test_client
 
     app.dependency_overrides.clear()
-    test_engine.dispose()
-    if os.path.exists(db_path):
-        os.remove(db_path)
+    mongo_client.drop_database(test_db_name)
+    mongo_client.close()
 
 
 def register_user(client: TestClient, full_name: str, email: str, password: str, role: str):
-    resp = client.post(
+    return client.post(
         "/api/auth/register",
         json={
             "full_name": full_name,
@@ -55,21 +42,29 @@ def register_user(client: TestClient, full_name: str, email: str, password: str,
             "role": role,
         },
     )
-    return resp
 
 
 def auth_headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_unauthenticated_requests_rejected(client: TestClient):
+def test_health_and_unauthenticated_requests_rejected(client: TestClient):
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json()["database"] == "mongodb"
+    assert health.json()["connected"] is True
+
+    fake_oid = str(ObjectId())
     assert client.get("/api/auth/me").status_code == 401
     assert client.get("/api/datasets").status_code == 401
-    assert client.get("/api/datasets/1").status_code == 401
+    assert client.get(f"/api/datasets/{fake_oid}").status_code == 401
     assert client.post("/api/datasets", json={}).status_code == 401
     assert client.get("/api/users").status_code == 401
     assert client.get("/api/access").status_code == 401
-    assert client.post("/api/access/assign", json={"user_id": 1, "dataset_id": 1}).status_code == 401
+    assert client.post(
+        "/api/access/assign",
+        json={"user_id": fake_oid, "dataset_id": fake_oid},
+    ).status_code == 401
     assert client.get("/api/datasets", headers=auth_headers("invalid.jwt.token")).status_code == 401
 
 
@@ -78,6 +73,7 @@ def test_auth_register_login_and_duplicate_checks(client: TestClient):
     assert r1.status_code == 201
     data = r1.json()
     assert data["user"]["role"] == "ADMIN"
+    assert len(data["user"]["id"]) == 24
     assert data["access_token"]
 
     # Duplicate email rejected
@@ -91,7 +87,7 @@ def test_auth_register_login_and_duplicate_checks(client: TestClient):
     )
     assert r_bad.status_code == 401
 
-    # Correct login succeeds and /me reflects DB user
+    # Case-insensitive email login succeeds
     r_ok = client.post(
         "/api/auth/login",
         json={"email": "ADMIN@EXAMPLE.COM", "password": "AdminPass123"},
@@ -103,7 +99,7 @@ def test_auth_register_login_and_duplicate_checks(client: TestClient):
     assert me.json()["role"] == "ADMIN"
 
 
-def test_critical_rbac_and_dataset_isolation(client: TestClient):
+def test_critical_rbac_and_dataset_isolation_mongodb(client: TestClient):
     admin = register_user(client, "Super Admin", "root@dacms.dev", "Secret123", "ADMIN").json()
     user1 = register_user(client, "Bob Analyst", "bob@dacms.dev", "Secret123", "USER").json()
     user2 = register_user(client, "Cara Viewer", "cara@dacms.dev", "Secret123", "USER").json()
@@ -112,7 +108,7 @@ def test_critical_rbac_and_dataset_isolation(client: TestClient):
     user1_hdr = auth_headers(user1["access_token"])
     user2_hdr = auth_headers(user2["access_token"])
 
-    # Admin creates two datasets
+    # Admin creates two datasets persisted in MongoDB
     ds_a = client.post(
         "/api/datasets",
         headers=admin_hdr,
@@ -149,11 +145,7 @@ def test_critical_rbac_and_dataset_isolation(client: TestClient):
     assert client.post(
         "/api/datasets",
         headers=user1_hdr,
-        json={
-            "name": "Unauthorized Dataset",
-            "description": "Should fail",
-            "category": "Ops",
-        },
+        json={"name": "Unauthorized", "description": "Should fail", "category": "Ops"},
     ).status_code == 403
     assert client.put(f"/api/datasets/{ds_a_id}", headers=user1_hdr, json={"category": "Hacked"}).status_code == 403
     assert client.delete(f"/api/datasets/{ds_a_id}", headers=user1_hdr).status_code == 403
@@ -169,6 +161,7 @@ def test_critical_rbac_and_dataset_isolation(client: TestClient):
     assert client.get("/api/datasets", headers=user1_hdr).json() == []
     assert client.get(f"/api/datasets/{ds_a_id}", headers=user1_hdr).status_code == 403
     assert client.get(f"/api/datasets/{ds_b_id}", headers=user1_hdr).status_code == 403
+    assert client.get("/api/datasets/not-even-an-objectid", headers=user1_hdr).status_code == 403
 
     # Admin assigns ONLY Dataset A to User 1
     assign_resp = client.post(
