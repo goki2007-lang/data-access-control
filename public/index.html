@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>T.I.M.E AuthVault — JWT Secure Cookies &amp; RBAC</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z" />
+              <path d="M9 12l2 2 4-4" />
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name">T.I.M.E AuthVault</div>
+            <div class="brand-sub">JWT HttpOnly Cookies &amp; RBAC Portal</div>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="healthBtn" class="health-pill" title="Click to ping GET /health">
+            <span class="dot" id="healthDot"></span>
+            <span id="healthText">Checking API...</span>
+          </button>
+
+          <div id="userHeaderBox" class="user-header hidden">
+            <div class="avatar" id="headerAvatar">U</div>
+            <div class="user-header-meta">
+              <span class="user-header-name" id="headerName">User</span>
+              <span class="role-badge" id="headerRole">USER</span>
+            </div>
+            <button id="logoutBtn" class="btn btn-outline btn-sm">Sign Out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Toast Stack -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- Main Container -->
+    <main class="container main-content">
+      <!-- AUTH VIEW (Unauthenticated) -->
+      <section id="authView" class="auth-layout">
+        <div class="auth-hero">
+          <span class="eyebrow">MERN FSD &bull; Exercise 02</span>
+          <h1>Secure JWT Authentication with HttpOnly Cookies</h1>
+          <p class="hero-copy">
+            A standalone authentication and role-based access control system built on
+            Express, MongoDB, bcrypt, and stateless signed JSON Web Tokens stored strictly
+            in browser-managed <code>HttpOnly</code> cookies.
+          </p>
+
+          <!-- Visual 3-Part JWT Diagram -->
+          <div class="jwt-visual-card">
+            <div class="card-label">JWT Anatomy</div>
+            <div class="jwt-parts">
+              <div class="jwt-part part-header">
+                <strong>HEADER</strong>
+                <code>{"alg":"HS256","typ":"JWT"}</code>
+              </div>
+              <span class="jwt-dot">.</span>
+              <div class="jwt-part part-payload">
+                <strong>PAYLOAD</strong>
+                <code>{"id":"665f1c2e..."}</code>
+              </div>
+              <span class="jwt-dot">.</span>
+              <div class="jwt-part part-sig">
+                <strong>SIGNATURE</strong>
+                <code>HMACSHA256(secret)</code>
+              </div>
+            </div>
+            <div class="cookie-flags-row">
+              <span class="flag-chip">httpOnly: true</span>
+              <span class="flag-chip">sameSite: strict</span>
+              <span class="flag-chip">maxAge: 1d</span>
+              <span class="flag-chip">secure: prod</span>
+            </div>
+          </div>
+
+          <!-- Quick Unauthenticated Tests -->
+          <div class="quick-probe-card">
+            <div class="card-label">Verify 401 Protection (Before Login)</div>
+            <p class="muted-sm">
+              Test protected endpoints while logged out to confirm the <code>protect</code>
+              middleware rejects missing cookies with <code>401</code>.
+            </p>
+            <div class="btn-row">
+              <button class="btn btn-ghost btn-sm" data-probe="GET /api/auth/me">
+                GET /api/auth/me
+              </button>
+              <button class="btn btn-ghost btn-sm" data-probe="GET /api/users">
+                GET /api/users
+              </button>
+              <button class="btn btn-ghost btn-sm" data-probe="POST /api/auth/logout">
+                POST /api/auth/logout
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sign In / Register Card -->
+        <div class="card auth-card">
+          <div class="segmented-tabs" role="tablist">
+            <button id="tabLogin" class="seg-tab active" role="tab" aria-selected="true">
+              Sign In
+            </button>
+            <button id="tabRegister" class="seg-tab" role="tab" aria-selected="false">
+              Create Account
+            </button>
+          </div>
+
+          <!-- LOGIN FORM -->
+          <form id="loginForm" class="form-stack" novalidate>
+            <div class="form-group">
+              <label for="loginEmail">Email Address</label>
+              <input
+                type="email"
+                id="loginEmail"
+                placeholder="you@example.com"
+                autocomplete="email"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="loginPassword">Password</label>
+              <div class="input-with-action">
+                <input
+                  type="password"
+                  id="loginPassword"
+                  placeholder="Enter your password"
+                  autocomplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  class="icon-btn toggle-pw"
+                  data-target="loginPassword"
+                  aria-label="Toggle password visibility"
+                >
+                  Show
+                </button>
+              </div>
+            </div>
+
+            <div id="loginError" class="inline-alert hidden"></div>
+
+            <button type="submit" class="btn btn-primary btn-full" id="loginSubmitBtn">
+              Sign In &amp; Set HttpOnly Cookie
+            </button>
+
+            <div class="helper-box">
+              <div>
+                <strong>Demo Admin Account</strong>
+                <div class="muted-sm">
+                  Seeded via <code>scripts/createAdmin.js</code>
+                </div>
+              </div>
+              <button type="button" id="fillAdminBtn" class="btn btn-outline btn-sm">
+                Fill Admin
+              </button>
+            </div>
+          </form>
+
+          <!-- REGISTER FORM -->
+          <form id="registerForm" class="form-stack hidden" novalidate>
+            <div class="form-group">
+              <label for="regName">Full Name</label>
+              <input
+                type="text"
+                id="regName"
+                placeholder="Arun Kumar"
+                autocomplete="name"
+                required
+              />
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="regEmail">Email Address</label>
+                <input
+                  type="email"
+                  id="regEmail"
+                  placeholder="arun@example.com"
+                  autocomplete="email"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label for="regAge">Age (18+)</label>
+                <input
+                  type="number"
+                  id="regAge"
+                  placeholder="24"
+                  min="1"
+                  max="120"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="regPassword">Password</label>
+              <div class="input-with-action">
+                <input
+                  type="password"
+                  id="regPassword"
+                  placeholder="e.g. Secure@123"
+                  autocomplete="new-password"
+                  required
+                />
+                <button
+                  type="button"
+                  class="icon-btn toggle-pw"
+                  data-target="regPassword"
+                  aria-label="Toggle password visibility"
+                >
+                  Show
+                </button>
+              </div>
+              <ul class="pw-checklist" id="regPwChecklist">
+                <li data-rule="len">8+ characters</li>
+                <li data-rule="upper">1 uppercase</li>
+                <li data-rule="lower">1 lowercase</li>
+                <li data-rule="special">1 special char</li>
+              </ul>
+            </div>
+
+            <label class="checkbox-card">
+              <input type="checkbox" id="spoofRoleCheckbox" />
+              <span>
+                <strong>Test Role Spoof:</strong> Include <code>"role": "ADMIN"</code> in
+                request body to verify the server ignores it and creates a <code>USER</code>.
+              </span>
+            </label>
+
+            <div id="registerError" class="inline-alert hidden"></div>
+            <div id="registerSuccess" class="inline-success hidden"></div>
+
+            <button type="submit" class="btn btn-primary btn-full" id="registerSubmitBtn">
+              Register Account (No Cookie Set)
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- DASHBOARD VIEW (Authenticated) -->
+      <section id="dashboardView" class="hidden">
+        <!-- Dashboard Nav Tabs -->
+        <div class="dash-nav">
+          <div class="dash-tabs" role="tablist">
+            <button class="dash-tab active" data-tab="profile">My Profile</button>
+            <button class="dash-tab" data-tab="users">
+              User Directory <span class="tab-badge" id="usersTabBadge">RBAC</span>
+            </button>
+            <button class="dash-tab" data-tab="security">Security &amp; API Lab</button>
+          </div>
+
+          <button id="refreshSessionBtn" class="btn btn-ghost btn-sm">
+            Verify Session (GET /api/auth/me)
+          </button>
+        </div>
+
+        <!-- TAB 1: MY PROFILE -->
+        <div id="panelProfile" class="tab-panel">
+          <div class="grid-2">
+            <!-- Profile Identity Card -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2>Active Session Identity</h2>
+                  <p class="muted-sm">Loaded live from MongoDB via <code>protect</code> middleware</p>
+                </div>
+                <span class="role-badge lg" id="profileRoleBadge">USER</span>
+              </div>
+
+              <dl class="detail-list">
+                <div class="detail-row">
+                  <dt>User ID</dt>
+                  <dd class="mono-copy">
+                    <code id="profileId">—</code>
+                    <button type="button" class="btn-link" id="copyOwnIdBtn">Copy</button>
+                  </dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Name</dt>
+                  <dd id="profileName">—</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Email</dt>
+                  <dd id="profileEmail">—</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Age</dt>
+                  <dd id="profileAge">—</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Created</dt>
+                  <dd id="profileCreated">—</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Last Updated</dt>
+                  <dd id="profileUpdated">—</dd>
+                </div>
+              </dl>
+
+              <div class="card-footer-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="fetchOwnProfileBtn">
+                  Fetch GET /api/users/:ownId
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" id="testEmptyPatchBtn">
+                  Test Empty PATCH (400)
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-warn btn-sm hidden"
+                  id="testRoleEscalationBtn"
+                >
+                  Test Role Change (403)
+                </button>
+              </div>
+            </div>
+
+            <!-- Edit Own Profile Card -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2>Update My Profile</h2>
+                  <p class="muted-sm">
+                    Sends only modified fields via <code>PATCH /api/users/:id</code>
+                  </p>
+                </div>
+              </div>
+
+              <form id="profileUpdateForm" class="form-stack" novalidate>
+                <div class="form-group">
+                  <label for="editOwnName">Full Name</label>
+                  <input type="text" id="editOwnName" required />
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="editOwnEmail">Email Address</label>
+                    <input type="email" id="editOwnEmail" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="editOwnAge">Age (18+)</label>
+                    <input type="number" id="editOwnAge" min="1" max="120" required />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="editOwnPassword">
+                    New Password <span class="muted-inline">(leave blank to keep current)</span>
+                  </label>
+                  <div class="input-with-action">
+                    <input
+                      type="password"
+                      id="editOwnPassword"
+                      placeholder="New strong password (optional)"
+                      autocomplete="new-password"
+                    />
+                    <button
+                      type="button"
+                      class="icon-btn toggle-pw"
+                      data-target="editOwnPassword"
+                    >
+                      Show
+                    </button>
+                  </div>
+                  <div class="muted-sm">
+                    Validated and re-hashed in the Mongoose <code>pre("save")</code> hook.
+                  </div>
+                </div>
+
+                <div id="profileUpdateError" class="inline-alert hidden"></div>
+
+                <button type="submit" class="btn btn-primary" id="saveProfileBtn">
+                  Save Changes
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: USER DIRECTORY (RBAC) -->
+        <div id="panelUsers" class="tab-panel hidden">
+          <!-- ADMIN VIEW -->
+          <div id="adminUsersSection" class="card hidden">
+            <div class="card-head wrap">
+              <div>
+                <h2>User Directory <span class="count-pill" id="userCountPill">0</span></h2>
+                <p class="muted-sm">
+                  ADMIN-only management via <code>GET /api/users</code>,
+                  <code>PATCH /api/users/:id</code>, and <code>DELETE /api/users/:id</code>
+                </p>
+              </div>
+              <div class="toolbar">
+                <input
+                  type="search"
+                  id="userSearchInput"
+                  class="search-input"
+                  placeholder="Search name or email..."
+                />
+                <select id="roleFilterSelect" class="select-input" aria-label="Filter by role">
+                  <option value="ALL">All Roles</option>
+                  <option value="ADMIN">ADMIN</option>
+                  <option value="USER">USER</option>
+                </select>
+                <button type="button" id="reloadUsersBtn" class="btn btn-outline btn-sm">
+                  Refresh
+                </button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>User</th>
+                    <th>Age</th>
+                    <th>Role</th>
+                    <th>User ID</th>
+                    <th>Updated</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody">
+                  <tr>
+                    <td colspan="6" class="empty-cell">Loading users...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- USER RBAC GUARD VIEW -->
+          <div id="userRbacGuardSection" class="card hidden">
+            <div class="guard-box">
+              <div class="guard-icon">403</div>
+              <h2>ADMIN Role Required</h2>
+              <p class="muted">
+                You are signed in as a standard <strong>USER</strong>. The routes
+                <code>GET /api/users</code> and <code>DELETE /api/users/:id</code> are protected
+                by <code>authorizeRoles("ADMIN")</code>, and <code>/api/users/:id</code> enforces
+                <code>ownProfileOrAdmin</code>.
+              </p>
+
+              <div class="rbac-test-grid">
+                <div class="rbac-test-card">
+                  <h4>List All Users</h4>
+                  <p class="muted-sm">Expect <code>403 Access denied: ADMIN role required</code></p>
+                  <button type="button" class="btn btn-outline btn-sm" id="userTryGetAllBtn">
+                    Call GET /api/users
+                  </button>
+                </div>
+
+                <div class="rbac-test-card">
+                  <h4>Read Another User's Profile</h4>
+                  <p class="muted-sm">
+                    Expect <code>403 Access denied: you can only access your own profile</code>
+                  </p>
+                  <button type="button" class="btn btn-outline btn-sm" id="userTryOtherProfileBtn">
+                    Call GET /api/users/:otherId
+                  </button>
+                </div>
+
+                <div class="rbac-test-card">
+                  <h4>Delete Own Account</h4>
+                  <p class="muted-sm">Expect <code>403 Access denied: ADMIN role required</code></p>
+                  <button type="button" class="btn btn-outline btn-sm" id="userTryDeleteOwnBtn">
+                    Call DELETE /api/users/:ownId
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: SECURITY & API LAB -->
+        <div id="panelSecurity" class="tab-panel hidden">
+          <div class="grid-2">
+            <!-- HttpOnly XSS Proof -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2>HttpOnly Cookie Verification</h2>
+                  <p class="muted-sm">Live browser proof that JavaScript cannot steal your JWT</p>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="checkCookieJsBtn">
+                  Re-check <code>document.cookie</code>
+                </button>
+              </div>
+              <div class="code-box" id="jsCookieOutput">document.cookie === ""</div>
+              <p class="muted-sm mt-12">
+                Even though you are logged in and every request sends the <code>token</code> cookie
+                automatically, <code>document.cookie</code> returns an empty string because the
+                server set <code>httpOnly: true</code>. An injected XSS script cannot read it.
+              </p>
+
+              <div class="mini-table mt-16">
+                <div class="mini-row head">
+                  <span>Concept</span>
+                  <span>Status</span>
+                  <span>Meaning</span>
+                </div>
+                <div class="mini-row">
+                  <strong>Authentication</strong>
+                  <code>401</code>
+                  <span>Who are you? (Login &amp; <code>protect</code>)</span>
+                </div>
+                <div class="mini-row">
+                  <strong>Authorization</strong>
+                  <code>403</code>
+                  <span>Are you allowed? (Role &amp; ownership checks)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Contract Edge-Case Tester -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2>API Contract Edge-Case Tester</h2>
+                  <p class="muted-sm">Fire live requests and inspect exact responses below</p>
+                </div>
+              </div>
+              <div class="tester-list">
+                <div class="tester-item">
+                  <div>
+                    <code>GET /health</code>
+                    <div class="muted-sm">Public server health check (200)</div>
+                  </div>
+                  <button class="btn btn-ghost btn-sm" data-probe="GET /health">Run</button>
+                </div>
+
+                <div class="tester-item">
+                  <div>
+                    <code>POST /api/users</code>
+                    <div class="muted-sm">Disabled route — must return 404 Route not found</div>
+                  </div>
+                  <button class="btn btn-ghost btn-sm" data-probe="POST /api/users">Run</button>
+                </div>
+
+                <div class="tester-item">
+                  <div>
+                    <code>GET /abc</code>
+                    <div class="muted-sm">Unknown route catch-all (404 Route not found)</div>
+                  </div>
+                  <button class="btn btn-ghost btn-sm" data-probe="GET /abc">Run</button>
+                </div>
+
+                <div class="tester-item">
+                  <div>
+                    <code>GET /api/users/123</code>
+                    <div class="muted-sm">
+                      Malformed ObjectId (ADMIN: 400 Invalid user id &bull; USER: 403)
+                    </div>
+                  </div>
+                  <button class="btn btn-ghost btn-sm" data-probe="GET /api/users/123">Run</button>
+                </div>
+
+                <div class="tester-item">
+                  <div>
+                    <code>GET /api/users/665f1c2e8a1b2c3d4e5f6a7b</code>
+                    <div class="muted-sm">
+                      Valid but unknown ObjectId (ADMIN: 404 User not found &bull; USER: 403)
+                    </div>
+                  </div>
+                  <button
+                    class="btn btn-ghost btn-sm"
+                    data-probe="GET /api/users/665f1c2e8a1b2c3d4e5f6a7b"
+                  >
+                    Run
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LIVE API ACTIVITY CONSOLE -->
+      <section class="card console-card">
+        <div class="console-head">
+          <div class="console-title">
+            <span class="pulse-dot"></span>
+            <h3>Live API Activity Log</h3>
+            <span class="count-pill" id="logCountPill">0</span>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="toggleConsoleBtn" class="btn btn-ghost btn-sm">
+              Collapse
+            </button>
+            <button type="button" id="clearLogsBtn" class="btn btn-ghost btn-sm">Clear</button>
+          </div>
+        </div>
+        <div id="consoleBody" class="console-body">
+          <div class="console-empty">API requests and JSON responses will appear here in real time.</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ADMIN EDIT USER MODAL -->
+    <div id="editModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="card-head">
+          <div>
+            <h2>Edit User</h2>
+            <p class="muted-sm mono" id="modalUserId">—</p>
+          </div>
+          <button type="button" class="icon-btn" id="closeEditModalBtn">&times;</button>
+        </div>
+
+        <form id="adminEditForm" class="form-stack" novalidate>
+          <input type="hidden" id="modalTargetId" />
+          <div class="form-group">
+            <label for="modalName">Full Name</label>
+            <input type="text" id="modalName" required />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="modalEmail">Email Address</label>
+              <input type="email" id="modalEmail" required />
+            </div>
+            <div class="form-group">
+              <label for="modalAge">Age (18+)</label>
+              <input type="number" id="modalAge" min="1" max="120" required />
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="modalRole">Role (ADMIN only)</label>
+              <select id="modalRole">
+                <option value="USER">USER</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="modalPassword">Reset Password (optional)</label>
+              <input
+                type="password"
+                id="modalPassword"
+                placeholder="Leave blank to keep"
+                autocomplete="new-password"
+              />
+            </div>
+          </div>
+
+          <div id="modalError" class="inline-alert hidden"></div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" id="cancelEditModalBtn">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="saveModalBtn">Update User</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- DELETE CONFIRM MODAL -->
+    <div id="deleteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card modal-sm">
+        <div class="card-head">
+          <h2>Delete User?</h2>
+          <button type="button" class="icon-btn" id="closeDeleteModalBtn">&times;</button>
+        </div>
+        <p class="muted">
+          This will permanently remove <strong id="deleteUserLabel">this user</strong> from MongoDB.
+          Any existing JWT cookie belonging to them will immediately return
+          <code>401 User no longer exists</code>.
+        </p>
+        <div class="modal-actions mt-16">
+          <button type="button" class="btn btn-ghost" id="cancelDeleteModalBtn">Cancel</button>
+          <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Delete User</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
